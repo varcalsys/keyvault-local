@@ -1,0 +1,16 @@
+@page "/Error"
+@using System.Diagnostics
+
+<PageTitle>Erro · KeyVault Local</PageTitle>
+
+<section class="empty-state">
+    <h1>Algo não saiu como esperado</h1>
+    <p>A aplicação não conseguiu processar esta solicitação.</p>
+    <a class="button button-primary" href="/">Voltar aos vaults</a>
+</section>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+    private string? RequestId { get; set; }
+    protected override void OnInitialized() => RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

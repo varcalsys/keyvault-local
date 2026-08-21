@@ -1,0 +1,26 @@
+@inherits LayoutComponentBase
+
+<div class="app-shell">
+    <header class="app-header">
+        <a class="brand" href="/" aria-label="KeyVault Local, início">
+            <span class="brand-mark" aria-hidden="true"><span></span></span>
+            <span><strong>KeyVault Local</strong><small>Secrets, sem o Portal</small></span>
+        </a>
+        <nav aria-label="Navegação principal">
+            <NavLink href="/" Match="NavLinkMatch.All">Vaults</NavLink>
+            <NavLink href="/vaults/new" class="button button-primary button-compact">Novo vault</NavLink>
+        </nav>
+    </header>
+
+    <main class="page-shell">@Body</main>
+
+    <footer class="app-footer">
+        <span>Execução local</span><span class="footer-separator" aria-hidden="true"></span><span>Credenciais protegidas pelo Windows</span>
+    </footer>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Ocorreu um erro inesperado.
+    <a href="." class="reload">Recarregar</a>
+    <span class="dismiss">×</span>
+</div>

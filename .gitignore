@@ -1,0 +1,6 @@
+bin/
+obj/
+.playwright-cli/
+TestResults/
+*.user
+*.suo

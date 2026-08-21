@@ -1,0 +1,175 @@
+@page "/vaults/{Id:guid}"
+@inject KeyVaultWorkspace Workspace
+@inject NavigationManager Navigation
+@inject IJSRuntime JavaScript
+
+<PageTitle>@(vault?.Name ?? "Vault") · KeyVault Local</PageTitle>
+
+@if (isLoadingVault)
+{
+    <div class="loading-list" aria-label="Carregando vault" aria-busy="true"><span></span><span></span><span></span></div>
+}
+else if (vault is not null)
+{
+    <a class="back-link" href="/">← Todos os vaults</a>
+    <div class="vault-heading">
+        <div><div class="title-line"><span class="status-dot large" aria-hidden="true"></span><h1>@vault.Name</h1></div><p class="mono">@vault.VaultUri.AbsoluteUri</p></div>
+        <div class="heading-actions"><a class="button button-quiet" href="@($"/vaults/{Id}/edit")">Editar conexão</a><button class="button button-primary" type="button" @onclick="OpenCreateEditor">Novo Secret</button></div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(successMessage))
+    {
+        <div class="alert alert-success" role="status"><strong>Operação concluída.</strong><span>@successMessage</span></div>
+    }
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-error" role="alert"><strong>Não foi possível concluir.</strong><span>@errorMessage</span></div>
+    }
+
+    @if (showEditor)
+    {
+        <section class="editor-panel" aria-labelledby="secret-editor-title">
+            <div class="panel-heading">
+                <div><p class="eyebrow">@(isUpdating ? "Nova versão" : "Novo Secret")</p><h2 id="secret-editor-title">@(isUpdating ? $"Atualizar {secretModel.Name}" : "Criar Secret")</h2></div>
+                <button class="icon-button" type="button" @onclick="CloseEditor" aria-label="Fechar formulário">×</button>
+            </div>
+            <EditForm Model="secretModel" OnValidSubmit="SaveSecretAsync" FormName="secret-editor">
+                <DataAnnotationsValidator /><ValidationSummary class="validation-summary" />
+                <fieldset disabled="@isSavingSecret">
+                    <div class="field-grid secret-fields">
+                        <div class="field"><label for="secret-name">Nome</label><InputText id="secret-name" @bind-Value="secretModel.Name" readonly="@isUpdating" autocomplete="off" spellcheck="false" /><ValidationMessage For="@(() => secretModel.Name)" /></div>
+                        <div class="field"><label for="content-type">Content type <span>(opcional)</span></label><InputText id="content-type" @bind-Value="secretModel.ContentType" autocomplete="off" placeholder="application/json" /><ValidationMessage For="@(() => secretModel.ContentType)" /></div>
+                    </div>
+                    <div class="field"><label for="secret-value">Valor</label><InputTextArea id="secret-value" @bind-Value="secretModel.Value" rows="5" autocomplete="off" spellcheck="false" /><ValidationMessage For="@(() => secretModel.Value)" /><small>@(isUpdating ? "Salvar cria uma nova versão e preserva as anteriores no Azure." : "O valor será enviado diretamente ao Key Vault selecionado.")</small></div>
+                </fieldset>
+                <div class="form-actions compact-actions"><button class="button button-quiet" type="button" @onclick="CloseEditor">Cancelar</button><button class="button button-primary" type="submit" disabled="@isSavingSecret">@(isSavingSecret ? "Salvando…" : isUpdating ? "Salvar nova versão" : "Criar Secret")</button></div>
+            </EditForm>
+        </section>
+    }
+
+    @if (revealedSecret is not null)
+    {
+        <section class="reveal-panel" aria-labelledby="revealed-secret-title">
+            <div class="panel-heading"><div><p class="eyebrow">Valor revelado</p><h2 id="revealed-secret-title">@revealedSecret.Name</h2></div><button class="icon-button" type="button" @onclick="HideRevealedSecret" aria-label="Ocultar valor">×</button></div>
+            <div class="revealed-value"><code>@revealedSecret.Value</code><button class="button button-secondary button-compact" type="button" @onclick="CopyRevealedSecretAsync">@(wasCopied ? "Copiado" : "Copiar")</button></div>
+            <p>Versão <span class="mono">@revealedSecret.Version</span>. O valor permanece visível somente neste painel.</p>
+        </section>
+    }
+
+    <section class="data-surface" aria-labelledby="secret-list-title">
+        <div class="surface-heading secret-toolbar">
+            <div><h2 id="secret-list-title">Secrets</h2><p>@SecretCountLabel</p></div>
+            <div class="search-field"><label class="sr-only" for="secret-search">Filtrar Secrets</label><span aria-hidden="true">⌕</span><input id="secret-search" @bind="searchTerm" @bind:event="oninput" placeholder="Filtrar por nome" autocomplete="off" /></div>
+        </div>
+
+        @if (isLoadingSecrets)
+        {
+            <div class="loading-list inside" aria-label="Carregando Secrets" aria-busy="true"><span></span><span></span><span></span></div>
+        }
+        else if (secrets.Count == 0)
+        {
+            <div class="inline-empty"><h3>Este vault ainda não possui Secrets</h3><p>Crie o primeiro Secret para começar.</p><button class="button button-primary" type="button" @onclick="OpenCreateEditor">Criar Secret</button></div>
+        }
+        else if (FilteredSecrets.Count == 0)
+        {
+            <div class="inline-empty compact-empty"><h3>Nenhum resultado</h3><p>Tente outro termo de busca.</p></div>
+        }
+        else
+        {
+            <div class="responsive-table">
+                <table>
+                    <thead><tr><th>Nome</th><th>Status</th><th>Atualização</th><th>Content type</th><th><span class="sr-only">Ações</span></th></tr></thead>
+                    <tbody>
+                    @foreach (var secret in FilteredSecrets)
+                    {
+                        <tr>
+                            <td data-label="Nome"><strong class="secret-name mono">@secret.Name</strong></td>
+                            <td data-label="Status"><span class="status-label @(secret.Enabled ? "enabled" : "disabled")">@(secret.Enabled ? "Ativo" : "Desabilitado")</span></td>
+                            <td data-label="Atualização">@FormatDate(secret.UpdatedOn)</td>
+                            <td data-label="Content type"><span class="subtle">@(secret.ContentType ?? "Não informado")</span></td>
+                            <td class="table-actions multi-action"><button class="button button-quiet button-compact" type="button" disabled="@(busySecretName is not null)" @onclick="() => RevealAsync(secret.Name)">@(busySecretName == secret.Name ? "Buscando…" : "Revelar")</button><button class="button button-secondary button-compact" type="button" @onclick="() => OpenUpdateEditor(secret)">Atualizar</button></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private VaultProfile? vault;
+    private IReadOnlyList<SecretSummary> secrets = [];
+    private SecretRegistrationInput secretModel = new();
+    private RevealedSecret? revealedSecret;
+    private string searchTerm = string.Empty;
+    private string? errorMessage;
+    private string? successMessage;
+    private string? busySecretName;
+    private bool isLoadingVault = true;
+    private bool isLoadingSecrets;
+    private bool isSavingSecret;
+    private bool showEditor;
+    private bool isUpdating;
+    private bool wasCopied;
+
+    private IReadOnlyList<SecretSummary> FilteredSecrets => secrets.Where(x => string.IsNullOrWhiteSpace(searchTerm) || x.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)).ToArray();
+    private string SecretCountLabel => secrets.Count == 1 ? "1 Secret" : $"{secrets.Count} Secrets";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        isLoadingVault = true;
+        try
+        {
+            vault = await Workspace.GetVaultAsync(Id);
+            if (vault is null) { Navigation.NavigateTo("/not-found"); return; }
+            await LoadSecretsAsync();
+        }
+        catch (KeyVaultOperationException exception) { errorMessage = exception.Message; }
+        finally { isLoadingVault = false; }
+    }
+
+    private async Task LoadSecretsAsync()
+    {
+        isLoadingSecrets = true;
+        try { secrets = await Workspace.GetSecretsAsync(Id); }
+        finally { isLoadingSecrets = false; }
+    }
+
+    private void OpenCreateEditor() { secretModel = new(); isUpdating = false; showEditor = true; revealedSecret = null; ClearMessages(); }
+    private void OpenUpdateEditor(SecretSummary secret) { secretModel = new() { Name = secret.Name, ContentType = secret.ContentType }; isUpdating = true; showEditor = true; revealedSecret = null; ClearMessages(); }
+    private void CloseEditor() { showEditor = false; secretModel = new(); }
+
+    private async Task SaveSecretAsync()
+    {
+        isSavingSecret = true;
+        ClearMessages();
+        try
+        {
+            var wasUpdate = isUpdating;
+            var saved = await Workspace.SetSecretAsync(Id, secretModel);
+            CloseEditor();
+            await LoadSecretsAsync();
+            successMessage = wasUpdate ? $"Uma nova versão de {saved.Name} foi criada." : $"O Secret {saved.Name} foi criado.";
+        }
+        catch (KeyVaultOperationException exception) { errorMessage = exception.Message; }
+        finally { isSavingSecret = false; }
+    }
+
+    private async Task RevealAsync(string name)
+    {
+        busySecretName = name;
+        revealedSecret = null;
+        wasCopied = false;
+        ClearMessages();
+        try { revealedSecret = await Workspace.RevealSecretAsync(Id, name); }
+        catch (KeyVaultOperationException exception) { errorMessage = exception.Message; }
+        finally { busySecretName = null; }
+    }
+
+    private void HideRevealedSecret() { revealedSecret = null; wasCopied = false; }
+    private async Task CopyRevealedSecretAsync() { if (revealedSecret is null) return; await JavaScript.InvokeVoidAsync("keyVaultLocal.copyText", revealedSecret.Value); wasCopied = true; }
+    private void ClearMessages() { errorMessage = null; successMessage = null; }
+    private static string FormatDate(DateTimeOffset? value) => value?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "Não informado";
+}
