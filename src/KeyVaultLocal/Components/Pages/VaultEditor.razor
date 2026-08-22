@@ -6,7 +6,7 @@
 <PageTitle>@(IsEditing ? "Editar vault" : "Novo vault") · KeyVault Local</PageTitle>
 
 <div class="narrow-page">
-    <a class="back-link" href="@(IsEditing ? $"/vaults/{Id}" : "/")">← Voltar</a>
+    <a class="back-link" href="@(IsEditing ? $"vaults/{Id}" : "")">← Voltar</a>
     <div class="page-heading compact-heading">
         <div><p class="eyebrow">@(IsEditing ? "Configuração" : "Nova conexão")</p><h1>@(IsEditing ? "Editar vault" : "Cadastrar Key Vault")</h1><p>O acesso será validado antes de salvar o cadastro local.</p></div>
     </div>
@@ -37,7 +37,7 @@
                 </div>
                 <div class="field"><label for="client-secret">Client Secret</label><InputText id="client-secret" @bind-Value="model.ClientSecret" type="password" autocomplete="new-password" spellcheck="false" /><small>@(IsEditing ? "Deixe em branco para manter a credencial protegida já cadastrada." : "Será protegido com DPAPI e vinculado ao seu usuário do Windows.")</small></div>
             </fieldset>
-            <div class="form-actions"><a class="button button-quiet" href="@(IsEditing ? $"/vaults/{Id}" : "/")">Cancelar</a><button class="button button-primary" type="submit" disabled="@isSaving">@(isSaving ? "Validando acesso…" : "Validar e salvar")</button></div>
+            <div class="form-actions"><a class="button button-quiet" href="@(IsEditing ? $"vaults/{Id}" : "")">Cancelar</a><button class="button button-primary" type="submit" disabled="@isSaving">@(isSaving ? "Validando acesso…" : "Validar e salvar")</button></div>
         </EditForm>
     }
 </div>
@@ -57,7 +57,7 @@
         try
         {
             var vault = await Workspace.GetVaultAsync(Id.Value);
-            if (vault is null) { Navigation.NavigateTo("/not-found"); return; }
+            if (vault is null) { Navigation.NavigateTo("not-found"); return; }
             model.Id = vault.Id;
             model.Name = vault.Name;
             model.VaultUrl = vault.VaultUri.AbsoluteUri;
@@ -71,7 +71,7 @@
     {
         isSaving = true;
         errorMessage = null;
-        try { var vault = await Workspace.SaveVaultAsync(model); Navigation.NavigateTo($"/vaults/{vault.Id}"); }
+        try { var vault = await Workspace.SaveVaultAsync(model); Navigation.NavigateTo($"vaults/{vault.Id}"); }
         catch (KeyVaultOperationException exception) { errorMessage = exception.Message; }
         finally { isSaving = false; }
     }

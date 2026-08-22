@@ -11,10 +11,10 @@
 }
 else if (vault is not null)
 {
-    <a class="back-link" href="/">← Todos os vaults</a>
+    <a class="back-link" href="">← Todos os vaults</a>
     <div class="vault-heading">
         <div><div class="title-line"><span class="status-dot large" aria-hidden="true"></span><h1>@vault.Name</h1></div><p class="mono">@vault.VaultUri.AbsoluteUri</p></div>
-        <div class="heading-actions"><a class="button button-quiet" href="@($"/vaults/{Id}/edit")">Editar conexão</a><button class="button button-primary" type="button" @onclick="OpenCreateEditor">Novo Secret</button></div>
+        <div class="heading-actions"><a class="button button-quiet" href="@($"vaults/{Id}/edit")">Editar conexão</a><button class="button button-primary" type="button" @onclick="OpenCreateEditor">Novo Secret</button></div>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(successMessage))
@@ -123,7 +123,7 @@ else if (vault is not null)
         try
         {
             vault = await Workspace.GetVaultAsync(Id);
-            if (vault is null) { Navigation.NavigateTo("/not-found"); return; }
+            if (vault is null) { Navigation.NavigateTo("not-found"); return; }
             await LoadSecretsAsync();
         }
         catch (KeyVaultOperationException exception) { errorMessage = exception.Message; }

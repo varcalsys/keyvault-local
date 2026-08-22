@@ -9,7 +9,7 @@
         <h1>Seus Key Vaults</h1>
         <p>Abra um vault conhecido usando as credenciais da aplicação cadastrada.</p>
     </div>
-    <a class="button button-primary" href="/vaults/new">Cadastrar vault</a>
+    <a class="button button-primary" href="vaults/new">Cadastrar vault</a>
 </div>
 
 @if (isLoading)
@@ -26,7 +26,7 @@ else if (vaults.Count == 0)
         <div class="empty-symbol" aria-hidden="true"><span></span></div>
         <h2>Nenhum vault cadastrado</h2>
         <p>Comece informando a URL do Key Vault e as credenciais do service principal.</p>
-        <a class="button button-primary" href="/vaults/new">Cadastrar primeiro vault</a>
+        <a class="button button-primary" href="vaults/new">Cadastrar primeiro vault</a>
     </section>
 }
 else
@@ -40,10 +40,10 @@ else
                 @foreach (var vault in vaults)
                 {
                     <tr>
-                        <td data-label="Nome"><a class="vault-name" href="@($"/vaults/{vault.Id}")"><span class="status-dot" aria-hidden="true"></span>@vault.Name</a></td>
+                        <td data-label="Nome"><a class="vault-name" href="@($"vaults/{vault.Id}")"><span class="status-dot" aria-hidden="true"></span>@vault.Name</a></td>
                         <td data-label="URL"><span class="mono subtle">@vault.VaultUri.Host</span></td>
                         <td data-label="Client ID"><span class="mono subtle">@CompactId(vault.ClientId)</span></td>
-                        <td class="table-actions"><a class="button button-quiet button-compact" href="@($"/vaults/{vault.Id}")">Abrir</a></td>
+                        <td class="table-actions"><a class="button button-quiet button-compact" href="@($"vaults/{vault.Id}")">Abrir</a></td>
                     </tr>
                 }
                 </tbody>

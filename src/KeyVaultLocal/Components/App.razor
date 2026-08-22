@@ -1,9 +1,10 @@
 <!DOCTYPE html>
+@inject NavigationManager Navigation
 <html lang="pt-BR">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <base href="/" />
+    <base href="@Navigation.BaseUri" />
     <ResourcePreloader />
     <link rel="icon" href="@Assets["favicon.svg"]" type="image/svg+xml" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
