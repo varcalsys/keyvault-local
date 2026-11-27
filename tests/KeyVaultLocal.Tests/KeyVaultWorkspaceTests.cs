@@ -73,6 +73,7 @@ public sealed class KeyVaultWorkspaceTests
 
     private sealed class RecordingSecretVaultClient(List<string>? sequence = null) : ISecretVaultClient
     {
+        public Task DeleteAsync(VaultConnection connection, string name, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public VaultConnection? LastValidatedConnection { get; private set; }
         public Task ValidateAccessAsync(VaultConnection connection, CancellationToken cancellationToken = default) { sequence?.Add("validate"); LastValidatedConnection = connection; return Task.CompletedTask; }
         public Task<IReadOnlyList<SecretSummary>> ListAsync(VaultConnection connection, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<SecretSummary>>([]);

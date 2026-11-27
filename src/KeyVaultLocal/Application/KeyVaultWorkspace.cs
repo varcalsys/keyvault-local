@@ -79,6 +79,18 @@ public sealed class KeyVaultWorkspace(
             cancellationToken);
     }
 
+    public async Task DeleteSecretAsync(Guid vaultId, string name, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 127 || name.Any(character => !char.IsAsciiLetterOrDigit(character) && character != '-'))
+        {
+            throw new KeyVaultOperationException("Informe um nome de Secret válido, com até 127 letras, números ou hífens.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var connection = await GetRequiredConnectionAsync(vaultId, cancellationToken);
+        await secretVaultClient.DeleteAsync(connection, name, cancellationToken);
+    }
+
     private async Task<VaultConnection> GetRequiredConnectionAsync(Guid id, CancellationToken cancellationToken) =>
         await vaultRegistry.GetConnectionAsync(id, cancellationToken)
         ?? throw new KeyVaultOperationException("O cadastro do Key Vault não foi encontrado.");

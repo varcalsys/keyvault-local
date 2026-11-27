@@ -8,6 +8,27 @@ namespace KeyVaultLocal.Infrastructure.Azure;
 
 public sealed class AzureSecretVaultClient : ISecretVaultClient
 {
+    private readonly Func<VaultConnection, SecretClient> clientFactory;
+
+    public AzureSecretVaultClient() : this(CreateClient) { }
+
+    public AzureSecretVaultClient(Func<VaultConnection, SecretClient> clientFactory)
+    {
+        this.clientFactory = clientFactory;
+    }
+
+    public async Task DeleteAsync(VaultConnection connection, string name, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await clientFactory(connection).StartDeleteSecretAsync(name, cancellationToken);
+        }
+        catch (Exception exception) when (CanTranslate(exception))
+        {
+            throw Translate(exception);
+        }
+    }
+
     public async Task ValidateAccessAsync(VaultConnection connection, CancellationToken cancellationToken = default)
     {
         try

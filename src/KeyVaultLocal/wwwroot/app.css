@@ -66,6 +66,8 @@ p { color: var(--text-muted); }
 .button-secondary { background: var(--accent-soft); border-color: color-mix(in oklch, var(--accent) 20%, var(--border)); color: var(--accent-hover); }
 .button-quiet { background: var(--surface); border-color: var(--border); color: var(--text); }
 .button-quiet:hover:not(:disabled) { background: var(--surface-muted); }
+.button-danger { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+.button-danger:hover:not(:disabled) { background: color-mix(in oklch, var(--danger) 12%, var(--danger-soft)); }
 .button-compact { min-height: 34px; padding: .48rem .72rem; border-radius: 8px; font-size: .82rem; }
 
 .data-surface, .form-surface, .editor-panel, .reveal-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }

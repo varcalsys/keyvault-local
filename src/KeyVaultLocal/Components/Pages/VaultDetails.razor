@@ -14,7 +14,7 @@ else if (vault is not null)
     <a class="back-link" href="">← Todos os vaults</a>
     <div class="vault-heading">
         <div><div class="title-line"><span class="status-dot large" aria-hidden="true"></span><h1>@vault.Name</h1></div><p class="mono">@vault.VaultUri.AbsoluteUri</p></div>
-        <div class="heading-actions"><a class="button button-quiet" href="@($"vaults/{Id}/edit")">Editar conexão</a><button class="button button-primary" type="button" @onclick="OpenCreateEditor">Novo Secret</button></div>
+        <div class="heading-actions"><a class="button button-quiet" href="@($"vaults/{Id}/edit")">Editar conexão</a><button class="button button-primary" type="button" disabled="@IsBusy" @onclick="OpenCreateEditor">Novo Secret</button></div>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(successMessage))
@@ -24,6 +24,16 @@ else if (vault is not null)
     @if (!string.IsNullOrWhiteSpace(errorMessage))
     {
         <div class="alert alert-error" role="alert"><strong>Não foi possível concluir.</strong><span>@errorMessage</span></div>
+    }
+
+    @if (secretToDelete is not null)
+    {
+        <section class="editor-panel" aria-labelledby="delete-secret-title" aria-busy="@isDeletingSecret">
+            <h2 id="delete-secret-title">Excluir Secret @secretToDelete</h2>
+            <p id="delete-secret-description">Todas as versões deste Secret serão excluídas do Azure Key Vault. A recuperação depende da política de exclusão temporária do vault. Esta ação não faz expurgo.</p>
+            <div class="field"><label for="delete-secret-name">Digite o nome exato para confirmar</label><input id="delete-secret-name" @bind="deleteConfirmation" @bind:event="oninput" disabled="@isDeletingSecret" aria-describedby="delete-secret-description" autocomplete="off" spellcheck="false" /></div>
+            <div class="form-actions compact-actions"><button class="button button-quiet" type="button" disabled="@isDeletingSecret" @onclick="CancelDelete">Cancelar exclusão</button><button class="button button-danger" type="button" disabled="@(!CanDelete)" @onclick="DeleteSecretAsync">@(isDeletingSecret ? "Excluindo…" : "Confirmar exclusão")</button></div>
+        </section>
     }
 
     @if (showEditor)
@@ -87,7 +97,7 @@ else if (vault is not null)
                             <td data-label="Status"><span class="status-label @(secret.Enabled ? "enabled" : "disabled")">@(secret.Enabled ? "Ativo" : "Desabilitado")</span></td>
                             <td data-label="Atualização">@FormatDate(secret.UpdatedOn)</td>
                             <td data-label="Content type"><span class="subtle">@(secret.ContentType ?? "Não informado")</span></td>
-                            <td class="table-actions multi-action"><button class="button button-quiet button-compact" type="button" disabled="@(busySecretName is not null)" @onclick="() => RevealAsync(secret.Name)">@(busySecretName == secret.Name ? "Buscando…" : "Revelar")</button><button class="button button-secondary button-compact" type="button" @onclick="() => OpenUpdateEditor(secret)">Atualizar</button></td>
+                            <td class="table-actions multi-action"><button class="button button-quiet button-compact" type="button" disabled="@IsBusy" @onclick="() => RevealAsync(secret.Name)">@(busySecretName == secret.Name ? "Buscando…" : "Revelar")</button><button class="button button-secondary button-compact" type="button" disabled="@IsBusy" @onclick="() => OpenUpdateEditor(secret)">Atualizar</button><button class="button button-danger button-compact" type="button" disabled="@IsBusy" @onclick="() => OpenDeleteConfirmation(secret.Name)">Excluir</button></td>
                         </tr>
                     }
                     </tbody>
@@ -113,6 +123,11 @@ else if (vault is not null)
     private bool showEditor;
     private bool isUpdating;
     private bool wasCopied;
+    private string? secretToDelete;
+    private string deleteConfirmation = string.Empty;
+    private bool isDeletingSecret;
+    private bool IsBusy => isDeletingSecret || isSavingSecret || busySecretName is not null;
+    private bool CanDelete => !IsBusy && secretToDelete is not null && string.Equals(secretToDelete, deleteConfirmation, StringComparison.Ordinal);
 
     private IReadOnlyList<SecretSummary> FilteredSecrets => secrets.Where(x => string.IsNullOrWhiteSpace(searchTerm) || x.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)).ToArray();
     private string SecretCountLabel => secrets.Count == 1 ? "1 Secret" : $"{secrets.Count} Secrets";
@@ -137,12 +152,48 @@ else if (vault is not null)
         finally { isLoadingSecrets = false; }
     }
 
-    private void OpenCreateEditor() { secretModel = new(); isUpdating = false; showEditor = true; revealedSecret = null; ClearMessages(); }
-    private void OpenUpdateEditor(SecretSummary secret) { secretModel = new() { Name = secret.Name, ContentType = secret.ContentType }; isUpdating = true; showEditor = true; revealedSecret = null; ClearMessages(); }
+    private void OpenCreateEditor() { if (IsBusy) return; CancelDelete(); secretModel = new(); isUpdating = false; showEditor = true; revealedSecret = null; ClearMessages(); }
+    private void OpenUpdateEditor(SecretSummary secret) { if (IsBusy) return; CancelDelete(); secretModel = new() { Name = secret.Name, ContentType = secret.ContentType }; isUpdating = true; showEditor = true; revealedSecret = null; ClearMessages(); }
     private void CloseEditor() { showEditor = false; secretModel = new(); }
+
+    private void OpenDeleteConfirmation(string name)
+    {
+        if (IsBusy) return;
+        CloseEditor();
+        HideRevealedSecret();
+        ClearMessages();
+        secretToDelete = name;
+        deleteConfirmation = string.Empty;
+    }
+
+    private void CancelDelete()
+    {
+        if (isDeletingSecret) return;
+        secretToDelete = null;
+        deleteConfirmation = string.Empty;
+    }
+
+    private async Task DeleteSecretAsync()
+    {
+        if (!CanDelete) return;
+        var name = secretToDelete!;
+        isDeletingSecret = true;
+        ClearMessages();
+        try
+        {
+            await Workspace.DeleteSecretAsync(Id, name);
+            secrets = secrets.Where(secret => !string.Equals(secret.Name, name, StringComparison.OrdinalIgnoreCase)).ToArray();
+            secretToDelete = null;
+            deleteConfirmation = string.Empty;
+            successMessage = $"O Secret {name} foi excluído do Azure Key Vault, incluindo todas as versões.";
+        }
+        catch (KeyVaultOperationException exception) { errorMessage = exception.Message; }
+        finally { isDeletingSecret = false; }
+    }
 
     private async Task SaveSecretAsync()
     {
+        if (IsBusy) return;
         isSavingSecret = true;
         ClearMessages();
         try
@@ -159,6 +210,8 @@ else if (vault is not null)
 
     private async Task RevealAsync(string name)
     {
+        if (IsBusy) return;
+        CancelDelete();
         busySecretName = name;
         revealedSecret = null;
         wasCopied = false;

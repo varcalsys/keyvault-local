@@ -10,6 +10,7 @@ Cliente local para Windows que permite operar Secrets de Azure Key Vaults conhec
 - revelar um valor somente sob ação explícita;
 - criar um Secret;
 - atualizar um Secret por meio de uma nova versão;
+- excluir um Secret do Azure após confirmar seu nome;
 - manter o Client Secret protegido entre execuções.
 
 ## Executar
@@ -28,4 +29,16 @@ Os valores dos Secrets do Azure não são persistidos localmente. Eles são busc
 
 ## Permissões no Azure
 
-O service principal precisa conseguir listar e obter Secrets para consulta e definir Secrets para criação de novas versões. Em Azure RBAC, isso normalmente significa uma atribuição compatível com `Key Vault Secrets Officer`; regras de firewall, DNS e private endpoint continuam sendo aplicadas pelo Azure Key Vault.
+O service principal precisa conseguir listar e obter Secrets para consulta, definir Secrets para criação de novas versões e excluir Secrets (`secrets/delete`) para exclusão. Em Azure RBAC, isso normalmente significa uma atribuição compatível com `Key Vault Secrets Officer`; regras de firewall, DNS e private endpoint continuam sendo aplicadas pelo Azure Key Vault.
+
+## Excluir um Secret
+
+Abra o vault, selecione **Excluir** na linha do Secret e digite seu nome exato antes de **Confirmar exclusão**. **Cancelar exclusão** fecha a confirmação sem enviar uma operação ao Azure. A exclusão afeta todas as versões do Secret; o aplicativo não executa expurgo. A recuperação e o prazo de retenção seguem a política de exclusão temporária do Azure Key Vault e devem ser administrados no Azure. A conexão local permanece cadastrada.
+
+## Verificação local
+
+```powershell
+dotnet test .\KeyVaultLocal.sln
+```
+
+Os testes de exclusão usam dados e clientes sintéticos, sem excluir Secrets reais no Azure.

@@ -12,6 +12,7 @@ public interface IVaultRegistry
 
 public interface ISecretVaultClient
 {
+    Task DeleteAsync(VaultConnection connection, string name, CancellationToken cancellationToken = default);
     Task ValidateAccessAsync(VaultConnection connection, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SecretSummary>> ListAsync(VaultConnection connection, CancellationToken cancellationToken = default);
     Task<RevealedSecret> RevealAsync(VaultConnection connection, string name, CancellationToken cancellationToken = default);
